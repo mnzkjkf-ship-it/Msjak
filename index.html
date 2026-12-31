@@ -1,0 +1,1542 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>เทศกาลพลุริมทะเล — Coastal Fireworks Festival</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #060813;
+      font-family: 'Noto Sans Thai', 'Inter', sans-serif;
+      user-select: none;
+    }
+
+    #fireworksCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    /* Custom subtle glassmorphism and range slider styling */
+    .glass-panel {
+      background: rgba(12, 16, 32, 0.58);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    }
+
+    .hud-transition {
+      transition: opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1), transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .hud-hidden {
+      opacity: 0;
+      transform: translateY(14px);
+      pointer-events: none;
+    }
+
+    .hud-top-hidden {
+      opacity: 0;
+      transform: translateY(-14px);
+      pointer-events: none;
+    }
+
+    input[type="range"].vol-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.18);
+      outline: none;
+    }
+
+    input[type="range"].vol-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 0 10px rgba(255, 180, 210, 0.9);
+      cursor: pointer;
+      border: 2px solid #f472b6;
+    }
+
+    input[type="range"].vol-slider::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 0 10px rgba(255, 180, 210, 0.9);
+      cursor: pointer;
+      border: 2px solid #f472b6;
+    }
+
+    @keyframes pulseRing {
+      0% {
+        transform: scale(0.75);
+        opacity: 0.9;
+      }
+      100% {
+        transform: scale(2.1);
+        opacity: 0;
+      }
+    }
+
+    .tap-ripple {
+      position: fixed;
+      width: 28px;
+      height: 28px;
+      margin-left: -14px;
+      margin-top: -14px;
+      border-radius: 999px;
+      border: 2px solid rgba(255, 215, 232, 0.88);
+      pointer-events: none;
+      z-index: 15;
+      animation: pulseRing 0.55s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="bg-[#050711] text-slate-100 overflow-hidden relative">
+  <!-- Main Fireworks & Coastal Festival Canvas -->
+  <canvas id="fireworksCanvas" aria-label="ท้องฟ้ายามค่ำคืนพร้อมพลุดอกไม้ไฟและสะพานข้ามทะเล"></canvas>
+
+  <!-- Subtle Floating Show HUD Toggle Button (Always accessible even when controls are hidden) -->
+  <button
+    id="toggleHudBtn"
+    type="button"
+    title="ซ่อน/แสดงปุ่มควบคุม"
+    class="fixed top-4 right-4 z-30 glass-panel rounded-full px-3.5 py-2.5 text-xs sm:text-sm font-medium text-white/90 hover:text-white hover:bg-white/15 active:scale-95 transition flex items-center gap-2 cursor-pointer"
+  >
+    <svg id="eyeIconOpen" class="w-4 h-4 text-amber-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+      <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+    </svg>
+    <svg id="eyeIconClosed" class="w-4 h-4 text-slate-300 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
+    </svg>
+    <span id="toggleHudLabel">ซ่อนปุ่ม</span>
+  </button>
+
+  <!-- Top Festival Title & Quick Status -->
+  <header id="topHud" class="hud-transition fixed top-4 left-4 right-28 sm:right-36 z-20 pointer-events-none">
+    <div class="glass-panel inline-flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-3 rounded-2xl px-4 py-2.5 max-w-full">
+      <div class="flex items-center gap-2">
+        <span class="inline-block w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_10px_#fbbf24] animate-pulse"></span>
+        <h1 class="text-sm sm:text-base font-bold tracking-wide text-white truncate">
+          เทศกาลพลุริมทะเล
+        </h1>
+      </div>
+      <p class="text-[11px] sm:text-xs text-slate-300/90 truncate">
+        แตะหรือคลิกบนท้องฟ้าเพื่อยิงพลุ • ลากเพื่อยิงต่อเนื่อง
+      </p>
+    </div>
+  </header>
+
+  <!-- Toast / Status Banner (replaces alert/confirm cleanly) -->
+  <div id="toastBanner" class="fixed top-20 left-1/2 -translate-x-1/2 z-30 pointer-events-none opacity-0 transition-opacity duration-300">
+    <div class="glass-panel rounded-full px-4 py-1.5 text-xs sm:text-sm text-amber-200 font-medium shadow-lg whitespace-nowrap">
+      <span id="toastText"></span>
+    </div>
+  </div>
+
+  <!-- Bottom Control Dock -->
+  <section id="bottomHud" class="hud-transition fixed bottom-3 sm:bottom-5 left-1/2 -translate-x-1/2 z-20 w-[95%] max-w-4xl">
+    <div class="glass-panel rounded-3xl p-3 sm:p-4 flex flex-col gap-3">
+      <!-- Row 1: Auto Fire, Pattern Mode, Color Palette, Finale Volley -->
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <!-- Auto Fire Toggle -->
+        <button
+          id="autoFireBtn"
+          type="button"
+          class="rounded-2xl px-3.5 py-2.5 text-xs sm:text-sm font-semibold transition flex items-center gap-2 cursor-pointer bg-amber-500/25 text-amber-200 border border-amber-400/50 hover:bg-amber-500/35 active:scale-95"
+        >
+          <span id="autoDot" class="w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_8px_#fbbf24]"></span>
+          <span id="autoFireLabel">ยิงอัตโนมัติ: เปิด</span>
+        </button>
+
+        <!-- Pattern Mode Selector -->
+        <div class="flex items-center gap-1.5 bg-white/5 border border-white/10 rounded-2xl p-1">
+          <span class="hidden md:inline text-xs text-slate-300 pl-2 pr-1 font-medium">รูปแบบ:</span>
+          <button type="button" data-pattern="mixed" class="pattern-btn rounded-xl px-2.5 py-1.5 text-xs font-medium transition cursor-pointer bg-white/20 text-white shadow">
+            ผสมอลังการ
+          </button>
+          <button type="button" data-pattern="chrysanthemum" class="pattern-btn rounded-xl px-2.5 py-1.5 text-xs font-medium transition cursor-pointer text-slate-300 hover:text-white hover:bg-white/10">
+            เบญจมาศ
+          </button>
+          <button type="button" data-pattern="willow" class="pattern-btn rounded-xl px-2.5 py-1.5 text-xs font-medium transition cursor-pointer text-slate-300 hover:text-white hover:bg-white/10">
+            หลิวระย้า
+          </button>
+          <button type="button" data-pattern="ring" class="pattern-btn rounded-xl px-2.5 py-1.5 text-xs font-medium transition cursor-pointer text-slate-300 hover:text-white hover:bg-white/10">
+            วงแหวนซ้อน
+          </button>
+          <button type="button" data-pattern="heart" class="pattern-btn rounded-xl px-2.5 py-1.5 text-xs font-medium transition cursor-pointer text-slate-300 hover:text-white hover:bg-white/10">
+            หัวใจ
+          </button>
+        </div>
+
+        <!-- Finale Burst Button -->
+        <button
+          id="finaleBtn"
+          type="button"
+          class="rounded-2xl px-3.5 py-2.5 text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 cursor-pointer bg-gradient-to-r from-rose-500/35 via-fuchsia-500/35 to-amber-500/35 hover:from-rose-500/50 hover:to-amber-500/50 text-white border border-rose-300/40 active:scale-95"
+        >
+          <span>🎆</span>
+          <span>ชุดใหญ่ฟินาเล่!</span>
+        </button>
+      </div>
+
+      <!-- Row 2: Color Palettes & Audio Controls -->
+      <div class="flex flex-wrap items-center justify-between gap-3 pt-1 border-t border-white/10">
+        <!-- Color Palette Selector -->
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-xs text-slate-300 mr-1 font-medium">โทนสี:</span>
+          <button type="button" data-palette="festival" class="palette-btn rounded-xl px-2.5 py-1.5 text-xs font-medium transition cursor-pointer bg-white/20 text-white flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-gradient-to-tr from-pink-500 via-amber-300 to-cyan-400"></span>
+            เทศกาลสดใส
+          </button>
+          <button type="button" data-palette="sakura" class="palette-btn rounded-xl px-2.5 py-1.5 text-xs font-medium transition cursor-pointer text-slate-300 hover:text-white hover:bg-white/10 flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-gradient-to-tr from-pink-400 via-rose-200 to-violet-400"></span>
+            ชมพูซากุระ
+          </button>
+          <button type="button" data-palette="ocean" class="palette-btn rounded-xl px-2.5 py-1.5 text-xs font-medium transition cursor-pointer text-slate-300 hover:text-white hover:bg-white/10 flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-gradient-to-tr from-cyan-400 via-blue-400 to-teal-200"></span>
+            ฟ้าครามทะเล
+          </button>
+          <button type="button" data-palette="royalGold" class="palette-btn rounded-xl px-2.5 py-1.5 text-xs font-medium transition cursor-pointer text-slate-300 hover:text-white hover:bg-white/10 flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-gradient-to-tr from-amber-400 via-yellow-200 to-orange-500"></span>
+            ทองคำอลังการ
+          </button>
+        </div>
+
+        <!-- Audio Mute & Volume Controls -->
+        <div class="flex items-center gap-2.5 bg-white/5 border border-white/10 rounded-2xl px-3 py-1.5">
+          <button
+            id="audioToggleBtn"
+            type="button"
+            class="flex items-center gap-1.5 text-xs sm:text-sm font-medium text-amber-200 hover:text-white transition cursor-pointer"
+          >
+            <svg id="soundOnIcon" class="w-4 h-4 text-amber-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+            </svg>
+            <svg id="soundOffIcon" class="w-4 h-4 text-rose-400 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+            </svg>
+            <span id="audioLabel">เสียง: เปิด</span>
+          </button>
+          <input
+            id="volumeSlider"
+            type="range"
+            min="0"
+            max="100"
+            value="70"
+            aria-label="ระดับความดังเสียงพลุ"
+            class="vol-slider w-20 sm:w-24"
+          />
+          <span id="volumeValue" class="text-xs text-slate-300 w-8 text-right tabular-nums">70%</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    /**
+     * =========================================================================
+     * COASTAL FIREWORKS FESTIVAL ENGINE
+     * - Procedural Web Audio API fireworks synthesizer (launch whistle, deep boom,
+     *   crackling stars, distant sea echo)
+     * - Multi-layered night sky, sea bridge silhouette with warm & colorful lights,
+     *   coastal skyline, harbor boats, and shimmering ocean reflections
+     * - Glowing smoke clouds, sparkling embers, trails, and multi-pattern shells
+     * =========================================================================
+     */
+
+    // --- DOM References ---
+    const canvas = document.getElementById('fireworksCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const toggleHudBtn = document.getElementById('toggleHudBtn');
+    const toggleHudLabel = document.getElementById('toggleHudLabel');
+    const eyeIconOpen = document.getElementById('eyeIconOpen');
+    const eyeIconClosed = document.getElementById('eyeIconClosed');
+    const topHud = document.getElementById('topHud');
+    const bottomHud = document.getElementById('bottomHud');
+
+    const autoFireBtn = document.getElementById('autoFireBtn');
+    const autoFireLabel = document.getElementById('autoFireLabel');
+    const autoDot = document.getElementById('autoDot');
+
+    const finaleBtn = document.getElementById('finaleBtn');
+    const patternBtns = document.querySelectorAll('.pattern-btn');
+    const paletteBtns = document.querySelectorAll('.palette-btn');
+
+    const audioToggleBtn = document.getElementById('audioToggleBtn');
+    const audioLabel = document.getElementById('audioLabel');
+    const soundOnIcon = document.getElementById('soundOnIcon');
+    const soundOffIcon = document.getElementById('soundOffIcon');
+    const volumeSlider = document.getElementById('volumeSlider');
+    const volumeValue = document.getElementById('volumeValue');
+
+    const toastBanner = document.getElementById('toastBanner');
+    const toastText = document.getElementById('toastText');
+
+    // --- Application State ---
+    const state = {
+      width: window.innerWidth,
+      height: window.innerHeight,
+      dpr: Math.min(window.devicePixelRatio || 1, 2),
+      hudVisible: true,
+      autoFire: true,
+      autoTimer: 0,
+      nextAutoInterval: 1.05,
+      patternMode: 'mixed', // 'mixed' | 'chrysanthemum' | 'willow' | 'ring' | 'heart'
+      paletteKey: 'festival', // 'festival' | 'sakura' | 'ocean' | 'royalGold'
+      soundEnabled: true,
+      volume: 0.7,
+      pointerDown: false,
+      lastDragFireTime: 0,
+      skyFlashIntensity: 0,
+      skyFlashColor: { r: 255, g: 200, b: 140 },
+      horizonY: window.innerHeight * 0.73,
+      time: 0
+    };
+
+    // Color palettes tuned to match the reference scene (mint/seafoam, rose/magenta, warm gold, soft lavender)
+    const PALETTES = {
+      festival: [
+        { r: 255, g: 132, b: 178 },  // Rose / Coral Pink
+        { r: 126, g: 245, b: 212 },  // Mint / Cyan-Green
+        { r: 255, g: 214, b: 148 },  // Warm Champagne Gold
+        { r: 216, g: 156, b: 255 },  // Soft Lavender Violet
+        { r: 255, g: 236, b: 244 }   // Pearl Smoke Highlight
+      ],
+      sakura: [
+        { r: 255, g: 148, b: 196 },  // Sakura Pink
+        { r: 255, g: 212, b: 232 },  // Soft Blossom
+        { r: 214, g: 135, b: 255 },  // Lavender
+        { r: 255, g: 175, b: 145 },  // Peach Glow
+        { r: 255, g: 245, b: 250 }   // Pearl Sparkle
+      ],
+      ocean: [
+        { r: 112, g: 242, b: 216 },  // Seafoam Mint
+        { r: 92, g: 205, b: 255 },   // Coastal Cyan
+        { r: 255, g: 152, b: 196 },  // Pink Shoreline Reflection
+        { r: 175, g: 165, b: 255 },  // Twilight Indigo
+        { r: 245, g: 252, b: 255 }   // Starlight White
+      ],
+      royalGold: [
+        { r: 255, g: 206, b: 112 },  // Warm Gold
+        { r: 255, g: 146, b: 176 },  // Rose Gold
+        { r: 255, g: 238, b: 185 },  // Champagne Cream
+        { r: 210, g: 164, b: 255 },  // Mauve Glow
+        { r: 255, g: 250, b: 235 }   // Radiant Ivory
+      ]
+    };
+
+    // Collections for entities
+    const rockets = [];
+    const particles = [];
+    const smokeClouds = [];
+    const stars = [];
+    const cityLights = [];
+    const boats = [];
+
+    // --- Toast Helper ---
+    let toastTimeout = null;
+    function showToast(message) {
+      toastText.textContent = message;
+      toastBanner.classList.remove('opacity-0');
+      toastBanner.classList.add('opacity-100');
+      if (toastTimeout) clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toastBanner.classList.remove('opacity-100');
+        toastBanner.classList.add('opacity-0');
+      }, 1800);
+    }
+
+    // --- Web Audio API Fireworks Synthesizer ---
+    const soundEngine = {
+      ctx: null,
+      masterGain: null,
+      noiseBuffer: null,
+
+      ensureContext() {
+        if (!state.soundEnabled) return null;
+        try {
+          if (!this.ctx) {
+            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+            if (!AudioContextClass) return null;
+            this.ctx = new AudioContextClass();
+
+            this.masterGain = this.ctx.createGain();
+            this.masterGain.gain.value = state.volume;
+            this.masterGain.connect(this.ctx.destination);
+
+            // Pre-generate 2.5 seconds of white/pinkish noise for explosions & crackles
+            const sampleRate = this.ctx.sampleRate;
+            const length = Math.floor(sampleRate * 2.5);
+            this.noiseBuffer = this.ctx.createBuffer(1, length, sampleRate);
+            const data = this.noiseBuffer.getChannelData(0);
+            let b0 = 0, b1 = 0, b2 = 0;
+            for (let i = 0; i < length; i++) {
+              const white = Math.random() * 2 - 1;
+              b0 = 0.99765 * b0 + white * 0.099046;
+              b1 = 0.96300 * b1 + white * 0.2965164;
+              b2 = 0.57000 * b2 + white * 1.0526913;
+              data[i] = (b0 + b1 + b2 + white * 0.1848) * 0.22;
+            }
+          }
+
+          if (this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+
+          if (this.masterGain) {
+            this.masterGain.gain.setTargetAtTime(
+              state.soundEnabled ? state.volume : 0,
+              this.ctx.currentTime,
+              0.02
+            );
+          }
+
+          return this.ctx;
+        } catch (err) {
+          return null;
+        }
+      },
+
+      playLaunch() {
+        const ctxAudio = this.ensureContext();
+        if (!ctxAudio || !this.masterGain) return;
+
+        try {
+          const now = ctxAudio.currentTime;
+          const duration = 0.45 + Math.random() * 0.25;
+
+          // Subtle rising whistle/whoosh
+          const osc = ctxAudio.createOscillator();
+          const oscGain = ctxAudio.createGain();
+          osc.type = 'sine';
+          const startFreq = 260 + Math.random() * 140;
+          osc.frequency.setValueAtTime(startFreq, now);
+          osc.frequency.exponentialRampToValueAtTime(startFreq * 2.3, now + duration);
+
+          oscGain.gain.setValueAtTime(0.001, now);
+          oscGain.gain.linearRampToValueAtTime(0.06, now + 0.06);
+          oscGain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
+
+          osc.connect(oscGain);
+          oscGain.connect(this.masterGain);
+          osc.start(now);
+          osc.stop(now + duration + 0.02);
+
+          // Filtered propellant hiss
+          if (this.noiseBuffer) {
+            const noise = ctxAudio.createBufferSource();
+            noise.buffer = this.noiseBuffer;
+
+            const filter = ctxAudio.createBiquadFilter();
+            filter.type = 'bandpass';
+            filter.frequency.setValueAtTime(950, now);
+            filter.frequency.exponentialRampToValueAtTime(2400, now + duration);
+            filter.Q.value = 1.6;
+
+            const nGain = ctxAudio.createGain();
+            nGain.gain.setValueAtTime(0.001, now);
+            nGain.gain.linearRampToValueAtTime(0.08, now + 0.05);
+            nGain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+            noise.connect(filter);
+            filter.connect(nGain);
+            nGain.connect(this.masterGain);
+            noise.start(now);
+            noise.stop(now + duration + 0.02);
+          }
+        } catch (err) {
+          // Ignore audio scheduling errors
+        }
+      },
+
+      playExplosion(scale = 1, hasCrackle = true) {
+        const ctxAudio = this.ensureContext();
+        if (!ctxAudio || !this.masterGain) return;
+
+        try {
+          const now = ctxAudio.currentTime;
+          const clampedScale = Math.max(0.6, Math.min(1.6, scale));
+
+          // 1. Deep chest-thump sub-bass boom
+          const subOsc = ctxAudio.createOscillator();
+          const subGain = ctxAudio.createGain();
+          subOsc.type = 'triangle';
+          subOsc.frequency.setValueAtTime(115 + Math.random() * 30, now);
+          subOsc.frequency.exponentialRampToValueAtTime(28, now + 0.55 * clampedScale);
+
+          subGain.gain.setValueAtTime(0.001, now);
+          subGain.gain.linearRampToValueAtTime(0.45 * clampedScale, now + 0.015);
+          subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.65 * clampedScale);
+
+          subOsc.connect(subGain);
+          subGain.connect(this.masterGain);
+          subOsc.start(now);
+          subOsc.stop(now + 0.7 * clampedScale);
+
+          // 2. Crisp explosive burst + distant coastal echo tail
+          if (this.noiseBuffer) {
+            const burstSource = ctxAudio.createBufferSource();
+            burstSource.buffer = this.noiseBuffer;
+
+            const lowpass = ctxAudio.createBiquadFilter();
+            lowpass.type = 'lowpass';
+            lowpass.frequency.setValueAtTime(2200 * clampedScale, now);
+            lowpass.frequency.exponentialRampToValueAtTime(220, now + 1.35 * clampedScale);
+
+            const burstGain = ctxAudio.createGain();
+            burstGain.gain.setValueAtTime(0.001, now);
+            burstGain.gain.linearRampToValueAtTime(0.55 * clampedScale, now + 0.012);
+            burstGain.gain.exponentialRampToValueAtTime(0.04 * clampedScale, now + 0.35 * clampedScale);
+            burstGain.gain.exponentialRampToValueAtTime(0.0008, now + 1.45 * clampedScale);
+
+            burstSource.connect(lowpass);
+            lowpass.connect(burstGain);
+            burstGain.connect(this.masterGain);
+            burstSource.start(now);
+            burstSource.stop(now + 1.5 * clampedScale);
+
+            // Delayed sea-echo rumble
+            const echoSource = ctxAudio.createBufferSource();
+            echoSource.buffer = this.noiseBuffer;
+            const echoDelay = 0.24 + Math.random() * 0.14;
+
+            const echoFilter = ctxAudio.createBiquadFilter();
+            echoFilter.type = 'lowpass';
+            echoFilter.frequency.setValueAtTime(650, now + echoDelay);
+            echoFilter.frequency.exponentialRampToValueAtTime(160, now + echoDelay + 1.2);
+
+            const echoGain = ctxAudio.createGain();
+            echoGain.gain.setValueAtTime(0.0001, now);
+            echoGain.gain.setValueAtTime(0.0001, now + echoDelay);
+            echoGain.gain.linearRampToValueAtTime(0.18 * clampedScale, now + echoDelay + 0.06);
+            echoGain.gain.exponentialRampToValueAtTime(0.0008, now + echoDelay + 1.25);
+
+            echoSource.connect(echoFilter);
+            echoFilter.connect(echoGain);
+            echoGain.connect(this.masterGain);
+            echoSource.start(now + echoDelay);
+            echoSource.stop(now + echoDelay + 1.3);
+
+            // 3. Sparkling crackle pops
+            if (hasCrackle) {
+              const popCount = Math.floor(8 + Math.random() * 9);
+              for (let i = 0; i < popCount; i++) {
+                const popDelay = 0.18 + Math.random() * 0.65;
+                const popSrc = ctxAudio.createBufferSource();
+                popSrc.buffer = this.noiseBuffer;
+
+                const hp = ctxAudio.createBiquadFilter();
+                hp.type = 'highpass';
+                hp.frequency.value = 2600 + Math.random() * 2400;
+
+                const popGain = ctxAudio.createGain();
+                popGain.gain.setValueAtTime(0.0001, now + popDelay);
+                popGain.gain.linearRampToValueAtTime(0.09 * clampedScale, now + popDelay + 0.005);
+                popGain.gain.exponentialRampToValueAtTime(0.0005, now + popDelay + 0.045);
+
+                popSrc.connect(hp);
+                hp.connect(popGain);
+                popGain.connect(this.masterGain);
+                popSrc.start(now + popDelay, Math.random() * 1.2, 0.06);
+              }
+            }
+          }
+        } catch (err) {
+          // Ignore audio synthesis error
+        }
+      }
+    };
+
+    // --- Environment Setup (Stars, Coastal City Lights, Harbor Boats) ---
+    function initEnvironment() {
+      stars.length = 0;
+      const starCount = Math.floor((state.width * state.height) / 9000);
+      for (let i = 0; i < starCount; i++) {
+        stars.push({
+          x: Math.random() * state.width,
+          y: Math.random() * (state.horizonY * 0.85),
+          size: Math.random() * 1.6 + 0.4,
+          twinkleSpeed: 1.5 + Math.random() * 3.5,
+          phase: Math.random() * Math.PI * 2,
+          alpha: 0.25 + Math.random() * 0.65
+        });
+      }
+
+      cityLights.length = 0;
+      const lightColors = ['#ffe39f', '#fff6dc', '#ffd085', '#ff9ec4', '#b8f2e6'];
+      const lightCount = Math.max(95, Math.floor(state.width / 11));
+      for (let i = 0; i < lightCount; i++) {
+        cityLights.push({
+          xRatio: Math.random(),
+          yOffset: 3 + Math.random() * 28,
+          size: 1.05 + Math.random() * 1.75,
+          color: lightColors[i % lightColors.length],
+          blinkPhase: Math.random() * Math.PI * 2,
+          blinkSpeed: 1 + Math.random() * 3.5
+        });
+      }
+
+      boats.length = 0;
+      const boatCount = state.width < 640 ? 4 : 6;
+      for (let i = 0; i < boatCount; i++) {
+        boats.push({
+          x: (state.width / (boatCount + 1)) * (i + 1) + (Math.random() - 0.5) * 70,
+          speed: (Math.random() > 0.5 ? 1 : -1) * (4 + Math.random() * 6.5),
+          scale: 0.72 + Math.random() * 0.55,
+          mastColor: i % 2 === 0 ? '#68f2e0' : '#ffcf70'
+        });
+      }
+    }
+
+    function resizeCanvas() {
+      state.width = window.innerWidth;
+      state.height = window.innerHeight;
+      state.dpr = Math.min(window.devicePixelRatio || 1, 2);
+      state.horizonY = state.height * 0.73;
+
+      canvas.width = Math.floor(state.width * state.dpr);
+      canvas.height = Math.floor(state.height * state.dpr);
+      ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+
+      initEnvironment();
+    }
+
+    // --- Palette & Pattern Selection ---
+    function getActivePalette() {
+      return PALETTES[state.paletteKey] || PALETTES.festival;
+    }
+
+    function choosePattern() {
+      if (state.patternMode !== 'mixed') {
+        return state.patternMode;
+      }
+      const pool = ['chrysanthemum', 'willow', 'ring', 'heart'];
+      return pool[Math.floor(Math.random() * pool.length)];
+    }
+
+    // --- Smoke & Firework Entities ---
+    function spawnSmokeCloud(x, y, color, radius = 34, alpha = 0.2) {
+      if (smokeClouds.length > 170) smokeClouds.shift();
+      // Blend toward dense white/rose-tinted festival smoke like the coastal screenshot
+      const blended = {
+        r: Math.min(255, Math.round(color.r * 0.36 + 228 * 0.64)),
+        g: Math.min(255, Math.round(color.g * 0.32 + 210 * 0.68)),
+        b: Math.min(255, Math.round(color.b * 0.36 + 222 * 0.64))
+      };
+      smokeClouds.push({
+        x: x + (Math.random() - 0.5) * 34,
+        y: y + (Math.random() - 0.5) * 26,
+        vx: (Math.random() - 0.5) * 14 + 3,
+        vy: -3 - Math.random() * 9,
+        radius,
+        growth: 20 + Math.random() * 24,
+        color: blended,
+        alpha,
+        life: 0,
+        maxLife: 2.8 + Math.random() * 2.0
+      });
+    }
+
+    function createExplosion(x, y, forcedPattern = null, scaleMultiplier = 1) {
+      const palette = getActivePalette();
+      const primaryColor = palette[Math.floor(Math.random() * palette.length)];
+      const secondaryColor = palette[Math.floor(Math.random() * palette.length)];
+      const pattern = forcedPattern || choosePattern();
+
+      // Trigger atmospheric rose/gold/mint sky illumination flash
+      state.skyFlashIntensity = Math.min(0.24, 0.1 * scaleMultiplier);
+      state.skyFlashColor = primaryColor;
+
+      // Spawn dense billowing smoke clouds that drift across the upper sky and bridge
+      const smokeCount = Math.floor(11 * scaleMultiplier);
+      for (let i = 0; i < smokeCount; i++) {
+        const c = i % 2 === 0 ? primaryColor : secondaryColor;
+        spawnSmokeCloud(
+          x + (Math.random() - 0.5) * 65,
+          y + (Math.random() - 0.5) * 55,
+          c,
+          34 * scaleMultiplier,
+          0.19
+        );
+      }
+
+      const playCrackle = Math.random() > 0.2;
+      soundEngine.playExplosion(scaleMultiplier, playCrackle);
+
+      if (pattern === 'heart') {
+        const count = Math.floor(84 * scaleMultiplier);
+        for (let i = 0; i < count; i++) {
+          const t = (i / count) * Math.PI * 2;
+          // Parametric heart curve
+          const hx = 16 * Math.pow(Math.sin(t), 3);
+          const hy = -(
+            13 * Math.cos(t) -
+            5 * Math.cos(2 * t) -
+            2 * Math.cos(3 * t) -
+            Math.cos(4 * t)
+          );
+          const speedScale = (14 + Math.random() * 2.2) * scaleMultiplier;
+          const col = i % 3 === 0 ? secondaryColor : primaryColor;
+          particles.push({
+            x,
+            y,
+            vx: hx * speedScale * 0.65,
+            vy: hy * speedScale * 0.65,
+            color: col,
+            size: 2.2 + Math.random() * 1.4,
+            alpha: 1,
+            decay: 0.58 + Math.random() * 0.25,
+            gravity: 42,
+            drag: 0.965,
+            sparkle: Math.random() > 0.55,
+            trail: []
+          });
+        }
+        return;
+      }
+
+      if (pattern === 'ring') {
+        const outerCount = Math.floor(68 * scaleMultiplier);
+        const outerSpeed = (220 + Math.random() * 55) * scaleMultiplier;
+        for (let i = 0; i < outerCount; i++) {
+          const angle = (i / outerCount) * Math.PI * 2;
+          const jitter = 0.94 + Math.random() * 0.12;
+          particles.push({
+            x,
+            y,
+            vx: Math.cos(angle) * outerSpeed * jitter,
+            vy: Math.sin(angle) * outerSpeed * jitter,
+            color: primaryColor,
+            size: 2.3 + Math.random() * 1.3,
+            alpha: 1,
+            decay: 0.65 + Math.random() * 0.25,
+            gravity: 55,
+            drag: 0.96,
+            sparkle: true,
+            trail: []
+          });
+        }
+
+        // Inner contrasting ring
+        const innerCount = Math.floor(42 * scaleMultiplier);
+        const innerSpeed = (125 + Math.random() * 35) * scaleMultiplier;
+        for (let i = 0; i < innerCount; i++) {
+          const angle = (i / innerCount) * Math.PI * 2;
+          particles.push({
+            x,
+            y,
+            vx: Math.cos(angle) * innerSpeed,
+            vy: Math.sin(angle) * innerSpeed,
+            color: secondaryColor,
+            size: 2 + Math.random() * 1.2,
+            alpha: 1,
+            decay: 0.75 + Math.random() * 0.25,
+            gravity: 55,
+            drag: 0.955,
+            sparkle: false,
+            trail: []
+          });
+        }
+        return;
+      }
+
+      if (pattern === 'willow') {
+        const count = Math.floor(110 * scaleMultiplier);
+        for (let i = 0; i < count; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = (60 + Math.random() * 235) * scaleMultiplier;
+          const col = i % 4 === 0 ? secondaryColor : primaryColor;
+          particles.push({
+            x,
+            y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 35,
+            color: col,
+            size: 2 + Math.random() * 1.4,
+            alpha: 1,
+            decay: 0.44 + Math.random() * 0.22,
+            gravity: 118, // Long cascading willow droop
+            drag: 0.952,
+            sparkle: Math.random() > 0.35,
+            trail: []
+          });
+        }
+        return;
+      }
+
+      // Default: 'chrysanthemum' — big lush multi-layered burst with dense inner & outer sparks
+      const count = Math.floor(145 * scaleMultiplier);
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const layerSpeed = (70 + Math.random() * 275) * scaleMultiplier;
+        const col =
+          i % 4 === 0
+            ? secondaryColor
+            : i % 9 === 0
+            ? { r: 255, g: 246, b: 248 }
+            : primaryColor;
+
+        particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * layerSpeed,
+          vy: Math.sin(angle) * layerSpeed,
+          color: col,
+          size: 2.0 + Math.random() * 1.75,
+          alpha: 1,
+          decay: 0.52 + Math.random() * 0.28,
+          gravity: 74,
+          drag: 0.958,
+          sparkle: Math.random() > 0.35,
+          trail: []
+        });
+      }
+    }
+
+    function launchRocket(targetX = null, targetY = null, forcedPattern = null, scaleMultiplier = 1) {
+      const palette = getActivePalette();
+      const trailColor = palette[Math.floor(Math.random() * palette.length)];
+
+      // Launch from coastal bridge / harbor deck along the horizon
+      const minLaunchX = state.width * 0.1;
+      const maxLaunchX = state.width * 0.9;
+      const startX =
+        targetX !== null
+          ? Math.max(minLaunchX, Math.min(maxLaunchX, targetX + (Math.random() - 0.5) * 70))
+          : minLaunchX + Math.random() * (maxLaunchX - minLaunchX);
+
+      const startY = state.horizonY - 4;
+      const destX =
+        targetX !== null
+          ? Math.max(state.width * 0.08, Math.min(state.width * 0.92, targetX))
+          : startX + (Math.random() - 0.5) * 160;
+
+      const minBurstY = Math.max(70, state.height * 0.11);
+      const maxBurstY = state.horizonY - Math.max(110, state.height * 0.22);
+      const destY =
+        targetY !== null
+          ? Math.max(minBurstY, Math.min(maxBurstY, targetY))
+          : minBurstY + Math.random() * (maxBurstY - minBurstY);
+
+      const flightTime = 0.72 + Math.random() * 0.32;
+      const vx = (destX - startX) / flightTime;
+      // Kinematic initial vy so rocket peaks near destY under gravity
+      const gravity = 320;
+      const vy = (destY - startY - 0.5 * gravity * flightTime * flightTime) / flightTime;
+
+      rockets.push({
+        x: startX,
+        y: startY,
+        vx,
+        vy,
+        destY,
+        gravity,
+        color: trailColor,
+        pattern: forcedPattern,
+        scaleMultiplier,
+        smokeTimer: 0,
+        trail: []
+      });
+
+      soundEngine.playLaunch();
+    }
+
+    function triggerFinaleVolley() {
+      showToast('🎆 ชุดใหญ่ฟินาเล่กำลังขึ้นฟ้า!');
+      const cols = state.width < 640 ? 4 : 7;
+      for (let i = 0; i < cols; i++) {
+        const xPos = state.width * (0.14 + (i / Math.max(1, cols - 1)) * 0.72);
+        const yPos = state.height * (0.15 + ((i % 2) * 0.09));
+        setTimeout(() => {
+          launchRocket(xPos, yPos, null, 1.25);
+        }, i * 130);
+      }
+      setTimeout(() => {
+        launchRocket(state.width * 0.35, state.height * 0.2, 'heart', 1.2);
+        launchRocket(state.width * 0.65, state.height * 0.2, 'ring', 1.2);
+      }, cols * 130 + 180);
+    }
+
+    // --- Simulation Update Loop ---
+    function updateSimulation(dt) {
+      state.time += dt;
+
+      // Decay sky flash
+      if (state.skyFlashIntensity > 0) {
+        state.skyFlashIntensity = Math.max(0, state.skyFlashIntensity - dt * 0.32);
+      }
+
+      // Auto-fire mode
+      if (state.autoFire) {
+        state.autoTimer += dt;
+        if (state.autoTimer >= state.nextAutoInterval) {
+          state.autoTimer = 0;
+          state.nextAutoInterval = 0.75 + Math.random() * 0.95;
+          launchRocket();
+
+          // Occasional double shot for festival richness
+          if (Math.random() < 0.28) {
+            setTimeout(() => launchRocket(), 220);
+          }
+        }
+      }
+
+      // Update rockets
+      for (let i = rockets.length - 1; i >= 0; i--) {
+        const r = rockets[i];
+        r.trail.push({ x: r.x, y: r.y, alpha: 0.9 });
+        if (r.trail.length > 10) r.trail.shift();
+
+        r.vy += r.gravity * dt;
+        r.x += r.vx * dt;
+        r.y += r.vy * dt;
+
+        r.smokeTimer += dt;
+        if (r.smokeTimer > 0.055) {
+          r.smokeTimer = 0;
+          spawnSmokeCloud(r.x, r.y, r.color, 11, 0.08);
+        }
+
+        // Explode near peak or when upward velocity turns downward
+        if (r.vy >= 0 || r.y <= r.destY) {
+          createExplosion(r.x, r.y, r.pattern, r.scaleMultiplier);
+          rockets.splice(i, 1);
+        }
+      }
+
+      // Update burst particles
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.trail.push({ x: p.x, y: p.y, alpha: p.alpha });
+        if (p.trail.length > 7) p.trail.shift();
+
+        p.vx *= Math.pow(p.drag, dt * 60);
+        p.vy = p.vy * Math.pow(p.drag, dt * 60) + p.gravity * dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.alpha -= p.decay * dt;
+
+        if (p.alpha <= 0 || p.y > state.height + 40) {
+          particles.splice(i, 1);
+        }
+      }
+
+      // Update glowing smoke clouds
+      for (let i = smokeClouds.length - 1; i >= 0; i--) {
+        const s = smokeClouds[i];
+        s.life += dt;
+        s.x += s.vx * dt;
+        s.y += s.vy * dt;
+        s.radius += s.growth * dt;
+        if (s.life >= s.maxLife) {
+          smokeClouds.splice(i, 1);
+        }
+      }
+
+      // Update harbor boats
+      for (const b of boats) {
+        b.x += b.speed * dt;
+        if (b.x > state.width + 90) b.x = -90;
+        if (b.x < -90) b.x = state.width + 90;
+      }
+    }
+
+    // --- Rendering: Night Sky, Sea Bridge, Shoreline & Sea Reflections ---
+    function drawNightSkyAndSea() {
+      const h = state.horizonY;
+
+      // Deep coastal night sky gradient with smoky rose-indigo haze near the horizon
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, h);
+      skyGrad.addColorStop(0, '#070b1a');
+      skyGrad.addColorStop(0.52, '#171936');
+      skyGrad.addColorStop(0.84, '#362246');
+      skyGrad.addColorStop(1, '#582b4f');
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, state.width, h);
+
+      // Subtle atmospheric flash from large explosions
+      if (state.skyFlashIntensity > 0.005) {
+        const { r, g, b } = state.skyFlashColor;
+        const flashGrad = ctx.createRadialGradient(
+          state.width * 0.5,
+          h * 0.38,
+          24,
+          state.width * 0.5,
+          h * 0.48,
+          Math.max(state.width, h) * 0.78
+        );
+        flashGrad.addColorStop(0, `rgba(${r}, ${g}, ${b}, ${state.skyFlashIntensity})`);
+        flashGrad.addColorStop(1, 'rgba(15, 14, 30, 0)');
+        ctx.fillStyle = flashGrad;
+        ctx.fillRect(0, 0, state.width, h);
+      }
+
+      // Twinkling stars in upper sky
+      for (const st of stars) {
+        const twinkle = 0.5 + 0.5 * Math.sin(state.time * st.twinkleSpeed + st.phase);
+        ctx.fillStyle = `rgba(240, 244, 255, ${st.alpha * twinkle * 0.85})`;
+        ctx.beginPath();
+        ctx.arc(st.x, st.y, st.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Coastal beach & sea water below horizon with rose/magenta firework wash like the reference
+      const seaGrad = ctx.createLinearGradient(0, h, 0, state.height);
+      seaGrad.addColorStop(0, '#4f2448');
+      seaGrad.addColorStop(0.22, '#6f2d56');
+      seaGrad.addColorStop(0.55, '#351c3c');
+      seaGrad.addColorStop(1, '#121226');
+      ctx.fillStyle = seaGrad;
+      ctx.fillRect(0, h, state.width, state.height - h);
+
+      // Glowing shoreline sand & surf wash along the water's edge
+      const surfGrad = ctx.createLinearGradient(0, h - 2, 0, h + 34);
+      surfGrad.addColorStop(0, 'rgba(255, 165, 205, 0.48)');
+      surfGrad.addColorStop(0.5, 'rgba(245, 120, 175, 0.24)');
+      surfGrad.addColorStop(1, 'rgba(245, 120, 175, 0)');
+      ctx.fillStyle = surfGrad;
+      ctx.fillRect(0, h - 2, state.width, 36);
+
+      // Shimmering water ripples & pink/gold/mint reflections
+      const rippleRows = 30;
+      for (let row = 0; row < rippleRows; row++) {
+        const ratio = row / rippleRows;
+        const ry = h + 5 + Math.pow(ratio, 1.3) * (state.height - h - 12);
+        const waveShift = Math.sin(state.time * 2.0 + row * 0.62) * (9 + ratio * 20);
+
+        const isRoseBand = row % 2 === 0;
+        ctx.strokeStyle = isRoseBand
+          ? `rgba(255, 155, 198, ${0.22 * (1 - ratio * 0.68)})`
+          : `rgba(255, 212, 148, ${0.14 * (1 - ratio * 0.72)})`;
+        ctx.lineWidth = 1.4 + ratio * 2.4;
+        ctx.beginPath();
+        ctx.moveTo(state.width * 0.02 + waveShift, ry);
+        ctx.lineTo(state.width * 0.98 + waveShift, ry);
+        ctx.stroke();
+      }
+
+      // Reflected firework glow on the sea & beach surface
+      for (const p of particles) {
+        if (p.alpha > 0.12 && p.y < h) {
+          const distAbove = h - p.y;
+          const reflY = h + Math.min(state.height - h - 8, distAbove * 0.5);
+          const jitterX = Math.sin(state.time * 5 + p.x * 0.04) * 12;
+          ctx.fillStyle = `rgba(${p.color.r}, ${p.color.g}, ${p.color.b}, ${p.alpha * 0.18})`;
+          ctx.beginPath();
+          ctx.ellipse(p.x + jitterX, reflY, p.size * 3.8, p.size * 1.1, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Coastal city skyline silhouette & warm golden lights
+      drawCoastalSkyline(h);
+
+      // Sea bridge with suspension towers and glowing truss structure
+      drawSeaBridge(h);
+
+      // Small boats on the sea
+      drawHarborBoats(h);
+    }
+
+    function drawCoastalSkyline(horizonY) {
+      const baseY = horizonY - 4;
+      ctx.fillStyle = '#0d0f22';
+
+      const buildingCount = Math.max(16, Math.floor(state.width / 70));
+      const bw = state.width / buildingCount;
+
+      for (let i = 0; i < buildingCount; i++) {
+        const bx = i * bw;
+        const bh = 12 + ((i * 37) % 28) + (i % 4 === 0 ? 12 : 0);
+        ctx.fillRect(bx, baseY - bh, bw - 1.5, bh + 3);
+      }
+
+      // Warm golden and white city lights along the shoreline
+      for (const l of cityLights) {
+        const lx = l.xRatio * state.width;
+        const ly = baseY - l.yOffset;
+        const pulse = 0.7 + 0.3 * Math.sin(state.time * l.blinkSpeed + l.blinkPhase);
+        ctx.save();
+        ctx.globalAlpha = pulse;
+        ctx.fillStyle = l.color;
+        ctx.shadowColor = l.color;
+        ctx.shadowBlur = 6;
+        ctx.beginPath();
+        ctx.arc(lx, ly, l.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    function drawSeaBridge(horizonY) {
+      const deckY = horizonY - 12;
+      const towerHeight = Math.min(84, state.height * 0.11);
+      const leftTowerX = state.width * 0.27;
+      const rightTowerX = state.width * 0.73;
+
+      ctx.save();
+
+      // Bridge deck & glowing truss girder
+      ctx.fillStyle = '#12182d';
+      ctx.fillRect(0, deckY - 3, state.width, 6);
+
+      // Glowing warm/amber truss lattice along the bridge span
+      ctx.strokeStyle = 'rgba(255, 198, 122, 0.52)';
+      ctx.lineWidth = 1.1;
+      const trussStep = 14;
+      for (let x = 0; x < state.width - trussStep; x += trussStep) {
+        ctx.beginPath();
+        ctx.moveTo(x, deckY - 3);
+        ctx.lineTo(x + trussStep * 0.5, deckY + 3);
+        ctx.lineTo(x + trussStep, deckY - 3);
+        ctx.stroke();
+      }
+
+      // Warm festive string lights along top of bridge deck
+      ctx.strokeStyle = 'rgba(255, 224, 158, 0.85)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(0, deckY - 3.5);
+      ctx.lineTo(state.width, deckY - 3.5);
+      ctx.stroke();
+
+      // Twin suspension towers
+      const drawTower = (tx) => {
+        ctx.fillStyle = '#11172c';
+        ctx.fillRect(tx - 5, deckY - towerHeight, 4, towerHeight + 12);
+        ctx.fillRect(tx + 3, deckY - towerHeight, 4, towerHeight + 12);
+
+        // Crossbeams
+        ctx.fillRect(tx - 6, deckY - towerHeight + 13, 14, 3);
+        ctx.fillRect(tx - 6, deckY - towerHeight * 0.52, 14, 3);
+
+        // Warm beacon light at top of tower
+        ctx.fillStyle = '#ffd27d';
+        ctx.shadowColor = '#ffb347';
+        ctx.shadowBlur = 9;
+        ctx.beginPath();
+        ctx.arc(tx + 1, deckY - towerHeight - 2, 2.3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      };
+
+      drawTower(leftTowerX);
+      drawTower(rightTowerX);
+
+      // Main catenary cables
+      ctx.strokeStyle = 'rgba(255, 214, 148, 0.48)';
+      ctx.lineWidth = 1.4;
+
+      // Left span cable
+      ctx.beginPath();
+      ctx.moveTo(0, deckY - 12);
+      ctx.quadraticCurveTo(leftTowerX * 0.5, deckY - 8, leftTowerX + 1, deckY - towerHeight);
+      ctx.stroke();
+
+      // Center main span cable
+      ctx.beginPath();
+      ctx.moveTo(leftTowerX + 1, deckY - towerHeight);
+      ctx.quadraticCurveTo((leftTowerX + rightTowerX) * 0.5, deckY - 18, rightTowerX + 1, deckY - towerHeight);
+      ctx.stroke();
+
+      // Right span cable
+      ctx.beginPath();
+      ctx.moveTo(rightTowerX + 1, deckY - towerHeight);
+      ctx.quadraticCurveTo(
+        rightTowerX + (state.width - rightTowerX) * 0.5,
+        deckY - 8,
+        state.width,
+        deckY - 12
+      );
+      ctx.stroke();
+
+      // Vertical suspender cables
+      ctx.strokeStyle = 'rgba(255, 226, 185, 0.22)';
+      ctx.lineWidth = 1;
+      const step = Math.max(16, Math.floor(state.width / 60));
+      for (let x = step; x < state.width; x += step) {
+        let cableY = deckY - 10;
+        if (x <= leftTowerX) {
+          const t = x / leftTowerX;
+          cableY = (1 - t) * (deckY - 12) + t * (deckY - towerHeight);
+        } else if (x <= rightTowerX) {
+          const t = (x - leftTowerX) / (rightTowerX - leftTowerX);
+          const arch = 4 * t * (1 - t);
+          const topY = deckY - towerHeight;
+          cableY = topY + arch * (towerHeight - 18);
+        } else {
+          const t = (x - rightTowerX) / (state.width - rightTowerX);
+          cableY = (1 - t) * (deckY - towerHeight) + t * (deckY - 12);
+        }
+
+        if (cableY < deckY - 2) {
+          ctx.beginPath();
+          ctx.moveTo(x, cableY);
+          ctx.lineTo(x, deckY - 2);
+          ctx.stroke();
+        }
+      }
+
+      ctx.restore();
+    }
+
+    function drawHarborBoats(horizonY) {
+      const waterY = horizonY + 10;
+      for (const b of boats) {
+        ctx.save();
+        ctx.translate(b.x, waterY);
+        ctx.scale(b.scale, b.scale);
+
+        // Boat hull silhouette
+        ctx.fillStyle = '#090c1a';
+        ctx.beginPath();
+        ctx.moveTo(-15, 0);
+        ctx.lineTo(15, 0);
+        ctx.lineTo(10, 4.5);
+        ctx.lineTo(-11, 4.5);
+        ctx.closePath();
+        ctx.fill();
+
+        // Warm cabin light
+        ctx.fillStyle = '#ffe099';
+        ctx.shadowColor = '#ffd27d';
+        ctx.shadowBlur = 7;
+        ctx.fillRect(-4.5, -3.5, 9, 3.5);
+
+        // Mast light
+        ctx.fillStyle = b.mastColor;
+        ctx.shadowColor = b.mastColor;
+        ctx.beginPath();
+        ctx.arc(0, -10, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+    }
+
+    // --- Rendering: Glowing Smoke, Rockets & Fireworks ---
+    function drawSmokeClouds() {
+      for (const s of smokeClouds) {
+        const progress = s.life / s.maxLife;
+        const fade = Math.sin(Math.min(1, progress) * Math.PI) * s.alpha;
+        if (fade <= 0.004) continue;
+
+        const grad = ctx.createRadialGradient(s.x, s.y, s.radius * 0.12, s.x, s.y, s.radius);
+        grad.addColorStop(0, `rgba(${s.color.r}, ${s.color.g}, ${s.color.b}, ${fade})`);
+        grad.addColorStop(0.58, `rgba(${Math.min(255, Math.floor(s.color.r * 0.65 + 75))}, ${Math.min(255, Math.floor(s.color.g * 0.65 + 65))}, ${Math.min(255, Math.floor(s.color.b * 0.65 + 85))}, ${fade * 0.65})`);
+        grad.addColorStop(1, 'rgba(35, 25, 50, 0)');
+
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function drawRocketsAndParticles() {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+
+      // Rockets
+      for (const r of rockets) {
+        for (let i = 0; i < r.trail.length; i++) {
+          const pt = r.trail[i];
+          const ratio = (i + 1) / r.trail.length;
+          ctx.fillStyle = `rgba(${r.color.r}, ${r.color.g}, ${r.color.b}, ${ratio * 0.65})`;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, Math.max(1, ratio * 2.8), 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.fillStyle = '#ffffff';
+        ctx.shadowColor = `rgb(${r.color.r}, ${r.color.g}, ${r.color.b})`;
+        ctx.shadowBlur = 12;
+        ctx.beginPath();
+        ctx.arc(r.x, r.y, 2.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      }
+
+      // Burst particles & sparkling stars
+      for (const p of particles) {
+        const flicker = p.sparkle ? 0.55 + 0.45 * Math.sin(state.time * 38 + p.x) : 1;
+        const alpha = Math.max(0, p.alpha * flicker);
+
+        // Glowing motion trail
+        for (let i = 0; i < p.trail.length; i++) {
+          const tPoint = p.trail[i];
+          const tRatio = (i + 1) / p.trail.length;
+          ctx.strokeStyle = `rgba(${p.color.r}, ${p.color.g}, ${p.color.b}, ${alpha * tRatio * 0.55})`;
+          ctx.lineWidth = Math.max(1, p.size * tRatio * 0.85);
+          if (i > 0) {
+            const prev = p.trail[i - 1];
+            ctx.beginPath();
+            ctx.moveTo(prev.x, prev.y);
+            ctx.lineTo(tPoint.x, tPoint.y);
+            ctx.stroke();
+          }
+        }
+
+        // Soft outer halo
+        ctx.fillStyle = `rgba(${p.color.r}, ${p.color.g}, ${p.color.b}, ${alpha * 0.35})`;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size * 2.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Bright core spark
+        ctx.fillStyle = `rgba(255, 252, 240, ${alpha})`;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size * 0.85, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+
+    // --- Main Animation Loop ---
+    let lastFrameTime = performance.now();
+    function animate(now) {
+      const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
+      lastFrameTime = now;
+
+      updateSimulation(dt);
+      drawNightSkyAndSea();
+      drawSmokeClouds();
+      drawRocketsAndParticles();
+
+      requestAnimationFrame(animate);
+    }
+
+    // --- Interactive Pointer / Touch Controls ---
+    function createTapRipple(clientX, clientY) {
+      const ripple = document.createElement('div');
+      ripple.className = 'tap-ripple';
+      ripple.style.left = `${clientX}px`;
+      ripple.style.top = `${clientY}px`;
+      document.body.appendChild(ripple);
+      setTimeout(() => ripple.remove(), 580);
+    }
+
+    function handleFireAt(clientX, clientY, isInitialTap = false) {
+      soundEngine.ensureContext();
+      if (isInitialTap) {
+        createTapRipple(clientX, clientY);
+      }
+      launchRocket(clientX, clientY);
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      state.pointerDown = true;
+      state.lastDragFireTime = performance.now();
+      handleFireAt(e.clientX, e.clientY, true);
+    });
+
+    canvas.addEventListener('pointermove', (e) => {
+      if (!state.pointerDown) return;
+      const now = performance.now();
+      if (now - state.lastDragFireTime >= 165) {
+        state.lastDragFireTime = now;
+        handleFireAt(e.clientX, e.clientY, false);
+      }
+    });
+
+    window.addEventListener('pointerup', () => {
+      state.pointerDown = false;
+    });
+
+    window.addEventListener('pointercancel', () => {
+      state.pointerDown = false;
+    });
+
+    // --- UI Controls Event Listeners ---
+    function updateHudVisibility() {
+      if (state.hudVisible) {
+        topHud.classList.remove('hud-top-hidden');
+        bottomHud.classList.remove('hud-hidden');
+        eyeIconOpen.classList.remove('hidden');
+        eyeIconClosed.classList.add('hidden');
+        toggleHudLabel.textContent = 'ซ่อนปุ่ม';
+      } else {
+        topHud.classList.add('hud-top-hidden');
+        bottomHud.classList.add('hud-hidden');
+        eyeIconOpen.classList.add('hidden');
+        eyeIconClosed.classList.remove('hidden');
+        toggleHudLabel.textContent = 'แสดงปุ่ม';
+      }
+    }
+
+    toggleHudBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      state.hudVisible = !state.hudVisible;
+      updateHudVisibility();
+      showToast(state.hudVisible ? 'แสดงปุ่มควบคุมแล้ว' : 'ซ่อนปุ่มแล้ว • แตะปุ่มมุมขวาบนเพื่อแสดง');
+    });
+
+    autoFireBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      state.autoFire = !state.autoFire;
+      if (state.autoFire) {
+        autoFireLabel.textContent = 'ยิงอัตโนมัติ: เปิด';
+        autoFireBtn.className =
+          'rounded-2xl px-3.5 py-2.5 text-xs sm:text-sm font-semibold transition flex items-center gap-2 cursor-pointer bg-amber-500/25 text-amber-200 border border-amber-400/50 hover:bg-amber-500/35 active:scale-95';
+        autoDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_8px_#fbbf24]';
+        showToast('เปิดโหมดยิงพลุอัตโนมัติ');
+      } else {
+        autoFireLabel.textContent = 'ยิงอัตโนมัติ: ปิด';
+        autoFireBtn.className =
+          'rounded-2xl px-3.5 py-2.5 text-xs sm:text-sm font-semibold transition flex items-center gap-2 cursor-pointer bg-white/5 text-slate-300 border border-white/15 hover:bg-white/10 active:scale-95';
+        autoDot.className = 'w-2.5 h-2.5 rounded-full bg-slate-500';
+        showToast('ปิดโหมดยิงอัตโนมัติ • คลิกหน้าจอเพื่อยิงเอง');
+      }
+    });
+
+    patternBtns.forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const selected = btn.dataset.pattern;
+        state.patternMode = selected;
+
+        patternBtns.forEach((b) => {
+          b.className =
+            'pattern-btn rounded-xl px-2.5 py-1.5 text-xs font-medium transition cursor-pointer text-slate-300 hover:text-white hover:bg-white/10';
+        });
+        btn.className =
+          'pattern-btn rounded-xl px-2.5 py-1.5 text-xs font-medium transition cursor-pointer bg-white/20 text-white shadow';
+
+        showToast(`รูปแบบพลุ: ${btn.textContent.trim()}`);
+        launchRocket(state.width * (0.3 + Math.random() * 0.4), state.height * 0.24, selected === 'mixed' ? null : selected);
+      });
+    });
+
+    paletteBtns.forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const key = btn.dataset.palette;
+        state.paletteKey = key;
+
+        paletteBtns.forEach((b) => {
+          b.className =
+            'palette-btn rounded-xl px-2.5 py-1.5 text-xs font-medium transition cursor-pointer text-slate-300 hover:text-white hover:bg-white/10 flex items-center gap-1.5';
+        });
+        btn.className =
+          'palette-btn rounded-xl px-2.5 py-1.5 text-xs font-medium transition cursor-pointer bg-white/20 text-white flex items-center gap-1.5 shadow';
+
+        showToast(`โทนสีพลุ: ${btn.textContent.trim()}`);
+        launchRocket(state.width * (0.35 + Math.random() * 0.3), state.height * 0.25);
+      });
+    });
+
+    finaleBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      soundEngine.ensureContext();
+      triggerFinaleVolley();
+    });
+
+    function syncAudioUI() {
+      const pct = Math.round(state.volume * 100);
+      volumeSlider.value = String(pct);
+      volumeValue.textContent = `${pct}%`;
+
+      if (state.soundEnabled && state.volume > 0) {
+        soundOnIcon.classList.remove('hidden');
+        soundOffIcon.classList.add('hidden');
+        audioLabel.textContent = 'เสียง: เปิด';
+      } else {
+        soundOnIcon.classList.add('hidden');
+        soundOffIcon.classList.remove('hidden');
+        audioLabel.textContent = 'เสียง: ปิด';
+      }
+
+      if (soundEngine.masterGain && soundEngine.ctx) {
+        soundEngine.masterGain.gain.setTargetAtTime(
+          state.soundEnabled ? state.volume : 0,
+          soundEngine.ctx.currentTime,
+          0.02
+        );
+      }
+    }
+
+    audioToggleBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!state.soundEnabled) {
+        state.soundEnabled = true;
+        if (state.volume === 0) state.volume = 0.7;
+        soundEngine.ensureContext();
+        showToast('เปิดเสียงพลุแล้ว');
+      } else {
+        state.soundEnabled = false;
+        showToast('ปิดเสียงพลุแล้ว');
+      }
+      syncAudioUI();
+    });
+
+    volumeSlider.addEventListener('input', (e) => {
+      e.stopPropagation();
+      const val = Number(volumeSlider.value) / 100;
+      state.volume = val;
+      state.soundEnabled = val > 0;
+      if (state.soundEnabled) {
+        soundEngine.ensureContext();
+      }
+      syncAudioUI();
+    });
+
+    // Keyboard shortcut 'H' to toggle HUD cleanly
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'h' || e.key === 'H') {
+        state.hudVisible = !state.hudVisible;
+        updateHudVisibility();
+      } else if (e.code === 'Space') {
+        e.preventDefault();
+        soundEngine.ensureContext();
+        launchRocket();
+      }
+    });
+
+    // --- Initialization & Startup ---
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+    syncAudioUI();
+
+    // Opening welcome burst on load
+    setTimeout(() => {
+      launchRocket(state.width * 0.32, state.height * 0.24, null, 1.15);
+      setTimeout(() => {
+        launchRocket(state.width * 0.68, state.height * 0.22, null, 1.15);
+      }, 280);
+    }, 350);
+
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
